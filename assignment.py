@@ -1,50 +1,46 @@
 import os
 import requests
 from urllib.parse import urlparse
-from datetime import datetime
+import sys
 
 def fetch_image():
-    # Prompt user for URL
-    url = input("Enter the URL of the image: ").strip()
-
-    # Create directory for images
-    save_dir = "Fetched_Images"
-    os.makedirs(save_dir, exist_ok=True)
+    # Ask user for image URL
+    url = input("Enter the image URL: ").strip()
 
     try:
-        # Fetch the image
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()  # Raise HTTPError for bad responses
+        # Send GET request
+        response = requests.get(url, stream=True, timeout=10)
+        response.raise_for_status()  # Raise error if status code is not 200
 
-        # Extract filename from URL
+        # Create directory if it doesn’t exist
+        os.makedirs("Fetched_Images", exist_ok=True)
+
+        # Extract filename from URL or generate one
         parsed_url = urlparse(url)
         filename = os.path.basename(parsed_url.path)
+        if not filename:  # If no filename in URL
+            filename = "downloaded_image.jpg"
 
-        # If filename is missing, generate one
-        if not filename:
-            filename = f"image_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg"
+        filepath = os.path.join("Fetched_Images", filename)
 
-        # Build file path
-        filepath = os.path.join(save_dir, filename)
+        # Save image in binary mode
+        with open(filepath, "wb") as file:
+            for chunk in response.iter_content(1024):
+                file.write(chunk)
 
-        # Save the image
-        with open(filepath, "wb") as f:
-            f.write(response.content)
-
-        print(f"✅ Image successfully saved as {filepath}")
+        print(f"✅ Image successfully saved as: {filepath}")
 
     except requests.exceptions.MissingSchema:
-        print("❌ Invalid URL format. Please include http:// or https://")
+        print("❌ Invalid URL. Please include 'http://' or 'https://'.")
     except requests.exceptions.ConnectionError:
         print("❌ Connection error. Please check your internet connection.")
-    except requests.exceptions.HTTPError as e:
-        print(f"❌ HTTP error occurred: {e}")
     except requests.exceptions.Timeout:
-        print("❌ Request timed out. Try again later.")
-    except Exception as e:
-        print(f"❌ An unexpected error occurred: {e}")
-
+        print("❌ The request timed out. Try again later.")
+    except requests.exceptions.HTTPError as http_err:
+        print(f"❌ HTTP error occurred: {http_err}")
+    except Exception as err:
+        print(f"❌ An unexpected error occurred: {err}")
+        sys.exit(1)
 
 if __name__ == "__main__":
     fetch_image()
-
